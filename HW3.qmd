@@ -3,7 +3,7 @@ title: "ДЗ Многофакторный анализ №3"
 author:
   - name: Машукова Анастасия (задание 1)
     
-  - name: Павловская Арина 
+  - name: Павловская Арина (задания 2,3)
   - name: Чернорыж Яна
 
 format: 
@@ -27,7 +27,7 @@ library(readxl)
 library(car)
 library(splines)
 library(ggfortify)
-library(sandwich) 
+library(sandwich)
 library(modelsummary)
 library(marginaleffects)
 library(corrplot)
@@ -40,26 +40,44 @@ df <- read_excel("data/HW_data.xlsx")
 ```
 
 ```{r}
-df_fct <- df |> 
+df_fct <- df |>
     mutate(
-        ParentAtopy = factor(ParentAtopy,  levels = c(0,1), labels = c("no","yes")),
+        ParentAtopy = factor(
+            ParentAtopy,
+            levels = c(0, 1),
+            labels = c("no", "yes")
+        ),
 
-        ParentEduc = factor(ParentEduc, levels = c(1, 2, 3), 
-                                        labels = c("secondary or lower", "secondary vocational", "higher")),
+        ParentEduc = factor(
+            ParentEduc,
+            levels = c(1, 2, 3),
+            labels = c("secondary or lower", "secondary vocational", "higher")
+        ),
 
-        Smoke = factor(Smoke,  levels = c(0,1), labels = c("no","yes")),
+        Smoke = factor(Smoke, levels = c(0, 1), labels = c("no", "yes")),
 
-        WheezeHist = factor(WheezeHist,  levels = c(0,1), labels = c("no","yes")),
+        WheezeHist = factor(
+            WheezeHist,
+            levels = c(0, 1),
+            labels = c("no", "yes")
+        ),
 
-        InfSeverity = factor(InfSeverity, levels = c(1, 2, 3),
-                                          labels = c("mild", "moderate", "severe")),
+        InfSeverity = factor(
+            InfSeverity,
+            levels = c(1, 2, 3),
+            labels = c("mild", "moderate", "severe")
+        ),
 
-        Antibiotics = factor(Antibiotics,  levels = c(0,1), labels = c("no","yes")),
+        Antibiotics = factor(
+            Antibiotics,
+            levels = c(0, 1),
+            labels = c("no", "yes")
+        ),
 
-        Asthma = factor(Asthma,  levels = c(0,1), labels = c("no","yes")),
+        Asthma = factor(Asthma, levels = c(0, 1), labels = c("no", "yes")),
 
-        Referral = factor(Referral,  levels = c(0,1), labels = c("no","yes")))
-
+        Referral = factor(Referral, levels = c(0, 1), labels = c("no", "yes"))
+    )
 ```
 
 
@@ -78,7 +96,18 @@ df_fct <- df |>
 Для увеличения точности включены CareSeek (предиктор воздействия) и Smoke (конфаундер)         
 
 ```{r}
-ab_fev1_fit <- lm(FEV1 ~ Antibiotics + AgeIndex + GestAge + InfSeverity + ParentAtopy + ParentEduc + WheezeHist + CareSeek + Smoke, data = df_fct)
+ab_fev1_fit <- lm(
+  FEV1 ~ Antibiotics +
+    AgeIndex +
+    GestAge +
+    InfSeverity +
+    ParentAtopy +
+    ParentEduc +
+    WheezeHist +
+    CareSeek +
+    Smoke,
+  data = df_fct
+)
 
 summary(ab_fev1_fit)
 ```
@@ -86,7 +115,6 @@ summary(ab_fev1_fit)
 ### Диагностика линейности по количественным ковариатам       
 
 ```{r}
-
 crPlots(ab_fev1_fit, ~ AgeIndex + GestAge + CareSeek)
 ```
 
@@ -99,14 +127,23 @@ crPlots(ab_fev1_fit, ~ AgeIndex + GestAge + CareSeek)
 Коррекция: сплайн при df = 3         
 
 ```{r}
-ab_fev1_fit_gest <- lm(FEV1 ~ Antibiotics + AgeIndex + ns(GestAge, df = 3) + InfSeverity + 
-    ParentAtopy + ParentEduc + WheezeHist + CareSeek + Smoke, 
-    data = df_fct)    
+ab_fev1_fit_gest <- lm(
+    FEV1 ~ Antibiotics +
+        AgeIndex +
+        ns(GestAge, df = 3) +
+        InfSeverity +
+        ParentAtopy +
+        ParentEduc +
+        WheezeHist +
+        CareSeek +
+        Smoke,
+    data = df_fct
+)
 ```
 
 Сравнение двух моделей: с линейным GestAge и GestAge со сплайном df = 3        
 ```{r}
-anova(ab_fev1_fit, ab_fev1_fit_gest)   
+anova(ab_fev1_fit, ab_fev1_fit_gest)
 ```
 По результатам ANOVA: p = 3.13e-14 -> связь GestAge и FEV1 статистически значимо нелинейна, т.е. линейной модели недостаточно, сплайны описывают данные лучше.               
 
@@ -131,7 +168,7 @@ autoplot(ab_fev1_fit_gest, c(1, 3))
 Коррекция: сэндвич-эстиматоры.               
 
 ```{r}
-# Расчет робастной ковариационной матрицы     
+# Расчет робастной ковариационной матрицы
 sandwich_matrix <- vcovHC(ab_fev1_fit_gest, type = "HC3")
 ```
 
@@ -141,10 +178,10 @@ sandwich_matrix <- vcovHC(ab_fev1_fit_gest, type = "HC3")
 # Итоговая таблица с робастными ошибками
 modelsummary(
   ab_fev1_fit_gest,
-  vcov      = "HC3",      
-  stars     = c("*" = .05, "**" = .01, "***" = .001),
-  gof_omit  = "IC|Log|Adj|F|RMSE",
-  title     = "Эффект антибиотиков на z оценку ОФВ1",
+  vcov = "HC3",
+  stars = c("*" = .05, "**" = .01, "***" = .001),
+  gof_omit = "IC|Log|Adj|F|RMSE",
+  title = "Эффект антибиотиков на z оценку ОФВ1",
   statistic = c("conf.int" = "[{conf.low}; {conf.high}], p = {p.value}")
 )
 ```
@@ -174,9 +211,18 @@ autoplot(ab_fev1_fit_gest, c(5, 4))
 Модель без выбросов:     
 ```{r}
 df_without_outliers <- df_fct[-c(308, 123, 365), ]
-m_without_outliers <- lm(FEV1 ~ Antibiotics + AgeIndex + ns(GestAge, df = 3) + 
-                InfSeverity + ParentAtopy + ParentEduc + WheezeHist + CareSeek + Smoke,
-              data = df_without_outliers)
+m_without_outliers <- lm(
+  FEV1 ~ Antibiotics +
+    AgeIndex +
+    ns(GestAge, df = 3) +
+    InfSeverity +
+    ParentAtopy +
+    ParentEduc +
+    WheezeHist +
+    CareSeek +
+    Smoke,
+  data = df_without_outliers
+)
 ```
 
 ```{r}
@@ -200,8 +246,13 @@ num_vars <- c("AgeIndex", "GestAge", "CareSeek")
 
 cor_matrix <- cor(df_fct[, num_vars], use = "complete.obs") |> round(3)
 
-corrplot(cor_matrix, method = "color", type = "upper", addCoef.col = "black", tl.col = "black") 
-
+corrplot(
+  cor_matrix,
+  method = "color",
+  type = "upper",
+  addCoef.col = "black",
+  tl.col = "black"
+)
 ```
 Интерпретация: коэффициенты корреляции количественных переменных близки к нулю, т.е. между этими тремя переменными практически отсутствует линейная связь -> мультиколлинеарности нет.          
 
@@ -213,27 +264,41 @@ corrplot(cor_matrix, method = "color", type = "upper", addCoef.col = "black", tl
 #| fig-width: 6
 #| fig-height: 6
 
-cat_vars <- c("Antibiotics", "InfSeverity", "ParentAtopy", 
-              "ParentEduc", "WheezeHist", "Smoke")
+cat_vars <- c(
+  "Antibiotics",
+  "InfSeverity",
+  "ParentAtopy",
+  "ParentEduc",
+  "WheezeHist",
+  "Smoke"
+)
 
 n <- length(cat_vars)
-cramer_matrix <- matrix(NA, nrow = n, ncol = n,
-                        dimnames = list(cat_vars, cat_vars))
+cramer_matrix <- matrix(
+  NA,
+  nrow = n,
+  ncol = n,
+  dimnames = list(cat_vars, cat_vars)
+)
 
 for (i in 1:n) {
   for (j in 1:n) {
-
     v1 <- df_fct[[cat_vars[i]]]
     v2 <- df_fct[[cat_vars[j]]]
-    
+
     cramer_matrix[i, j] <- CramerV(v1, v2)
   }
 }
 
-corrplot(round(cramer_matrix, 3), method = "color", type = "upper", addCoef.col = "black", 
-                                  tl.col = "black", is.corr = FALSE, col.lim = c(0, 1))
-
-
+corrplot(
+  round(cramer_matrix, 3),
+  method = "color",
+  type = "upper",
+  addCoef.col = "black",
+  tl.col = "black",
+  is.corr = FALSE,
+  col.lim = c(0, 1)
+)
 ```
 Интерпретация:    
 Выявлена связь между Antibiotics и InfSeverity = 0.42, а также ParentEduc и Smoke = 0.22, что некритично, остальные попарные связи не превышали 0.12 -> мультиколлинеарности нет.              
@@ -262,14 +327,58 @@ vif(ab_fev1_fit_gest)
 
 
 # Задание 2      
-Какой эффект оказывает коррекция на конфаундеры на оценку коэффициента при переменной для назначения антибиотиков?
-    
-Чем, на ваш взгляд, это объясняется, с клинической/ биологической точки зрения?
+### Какой эффект оказывает коррекция на конфаундеры на оценку коэффициента при переменной для назначения антибиотиков?
 
-Меняет ли эта коррекция выводы по сравнению с теми, которые были бы сделаны без коррекции на наблюдаемые конфаундеры? Насколько существенно, на ваш взгляд?
+```{r}
+model_no_confounders <- lm(FEV1 ~ Antibiotics, data = df)
+summary(model_no_confounders)
+confint(model_no_confounders)
+
+model_with_confounders <- lm(
+  FEV1 ~ Antibiotics +
+    AgeIndex +
+    ns(GestAge, df = 3) +
+    InfSeverity +
+    ParentAtopy +
+    ParentEduc +
+    WheezeHist,
+  data = df_fct
+)
+
+summary(model_with_confounders)
+confint(model_with_confounders)
+```
+
+В нескорректированной модели коэффициент при назначении антибиотиков:
+
+**Точечная оценка:** -0.2763750
+
+**95% ДИ:** [-0.40045625; -0.15229383]
+
+
+После коррекции на конфаундеры:
+
+**Точечная оценка:** 0.036659 
+
+**95% ДИ:** [-0.06735971  0.14067838]
+
+
+### Чем, на ваш взгляд, это объясняется, с клинической/ биологической точки зрения?
+
+Антибиотики могли чаще назначаться детям с более тяжёлой инфекцией, а тяжесть инфекции может быть связана с последующим снижением функции лёгких. Тогда в нескорректированной модели отрицательная связь между назначением антибиотиков и FEV1 могла отражать исходные различия между группами, а не отрицательное действие антибиотиков. После учёта тяжести инфекции и других конфаундеров эта связь практически исчезла.
+
+### Меняет ли эта коррекция выводы по сравнению с теми, которые были бы сделаны без коррекции на наблюдаемые конфаундеры? Насколько существенно, на ваш взгляд?
+
+Да, существенно меняет. В нескорректированной модели была статистически значимая отрицательная связь между назначением антибиотиков и FEV1. После включения конфаундеров и учёта нелинейной зависимости FEV1 от GestAge коэффициент уменьшился по модулю с −0.276 до 0.037, сменил знак и перестал быть статистически значимым, а вывод о наличии отрицательной связи не сохранился после учёта наблюдаемых конфаундеров.
 
 
 # Задание 3           
-Сделайте выводы по полученным результатам в отношении исследовательского вопроса (с учетом неопределенности).
+### Сделайте выводы по полученным результатам в отношении исследовательского вопроса (с учетом неопределенности).
+
+После коррекции на наблюдаемые конфаундеры статистически значимой связи между назначением антибиотиков и FEV1 не обнаружено *($\beta$ = 0.055 , 95% ДИ [−0.046; 0.157] , p = 0.285)*. Доверительный интервал включает 0, поэтому нельзя исключить как небольшой отрицательный, так и положительный эффект.
+
+При этом сравнение нескорректированной и скорректированной моделей показало существенное изменение оценки эффекта --- коэффициент изменился с *-0.2763750 до 0.036659*. Отрицательная связь в нескорректированной модели в значительной степени объяснялась различиями между группами по наблюдаемым характеристикам, прежде всего по тяжести инфекции.
+
        
-Как вы думаете, может ли полученная вами оценка эффекта быть смещенной? Почему?
+### Как вы думаете, может ли полученная вами оценка эффекта быть смещенной? Почему?
+Да, может. Итоговая оценка эффекта может быть смещена из-за остаточного смешения. В модели могли остаться неучтённые факторы, связанные как с назначением антибиотиков, так и с последующей функцией лёгких.
