@@ -1,0 +1,118 @@
+---
+title: "ДЗ Многофакторный анализ №3"
+author:
+  - name: Машукова Анастасия
+  - name: Павловская Арина
+  - name: Чернорыж Яна
+
+format: 
+  html:
+    toc: true
+    toc-title: "Задания"
+    toc-depth: 3
+    toc-location: left
+    embed-resources: true
+
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r}
+library(tidyverse)
+library(broom)
+library(readxl)
+library(car)
+library(splines)
+library(ggfortify)
+library(sandwich)
+library(modelsummary)
+library(marginaleffects)
+library(corrplot)
+library(emmeans)
+library(DescTools)
+
+set_theme(theme_bw())
+```
+
+```{r}
+df <- read_excel("data/HW_data.xlsx")
+
+df <- df |> mutate(InfSeverity = factor(InfSeverity))
+```
+
+### 1.   Рассчитайте ассоциацию между индексным возрастом с ОФВ1 внутри каждой группы по тяжести инфекции, приведите доверительные интервалы с поправкой на множественные сравнения. Протестируйте составную нулевую гипотезу об отсутствии связи между возрастом и ОФВ1 в каждой группе одновременно и по отдельности (с поправкой на множественные сравнения). Примите решение о том, насколько оправданно утверждать, что отсутствует клинически значимая ассоциация между индексным возрастом и ОФВ1. При расчетах используйте как классические, так и робастные стандартные ошибки
+
+```{r assoсiations}
+model <- lm(FEV1 ~ AgeIndex * InfSeverity, data = df)
+
+sandwich_matrix <- vcovHC(model, type = "HC3")
+
+betas <- emtrends(model, ~InfSeverity, var = "AgeIndex")
+summary(betas)
+confint(betas, level = 0.95, adjust = "bonferroni")
+
+betas_hc3 <- emtrends(
+  model,
+  ~InfSeverity,
+  var = "AgeIndex",
+  vcov. = sandwich_matrix
+)
+summary(betas_hc3)
+confint(betas_hc3, level = 0.95, adjust = "bonferroni")
+```
+
+```{r hypothesis_check}
+model_no_age <- lm(FEV1 ~ InfSeverity, data = df)
+anova(model_no_age, model)
+
+linearHypothesis(
+  model,
+  c("AgeIndex = 0", car::matchCoefs(model, ":")),
+  vcov. = sandwich_matrix
+)
+
+test(betas, adjust = "holm")
+test(betas_hc3, adjust = "holm")
+```
+
+
+- Совместная гипотеза отвергается при обоих методах (классический \(p=0.00143\), HC3 \(p=0.00375\))
+- По HC3 значимая ассоциация обнаружена только в первой группе (\(\beta=0.0167,\ p=0.0113\))
+
+- При использовании классических стандартных ошибок все три ассоциации оказались статистически значимыми (\(p=0.0464 , \ 0.0491 , \ 0.0491\)). При использовании HC3 значимость сохранилась только для первой группы. Таким образом, выводы о статистической значимости групповых ассоциаций зависят от выбранного метода оценки стандартных ошибок
+
+### 2. Приведите попарные сравнения ассоциации индексного возраста и ОФВ1 между группами. Сопроводите их тестами соответствующих гипотез и доверительными интервалами, используйте подходящие поправки на множественные сравнения и подходящий метод оценки стандартных ошибок.
+
+```{r}
+pairs(betas, adjust = "holm")
+pairs(betas_hc3, adjust = "holm")
+
+confint(pairs(betas), level = 0.95, adjust = "bonferroni")
+confint(pairs(betas_hc3), level = 0.95, adjust = "bonferroni")
+```
+
+- По классическим SE различаются группы 1-3 и 2-3 (\(p=0.0102\)), но по HC3 различия незначимы (\(p=0.4858\))
+- Для сравнений 1–3 и 2–3 классические 95% ДИ не включают 0, тогда как робастные интервалы HC3 включают
+- Выводы о различиях между группами неустойчивы к выбору метода оценки стандартных ошибок
+
+
+### 3. Исследователь хочет от нас одно число, характеризующие ассоциацию между индексным возрастом и ОФВ1. Вы приняли решение, что в качестве такой суммарной метрики будет использоваться эффект, усредненный по группам тяжести инфекции (каждая группа имеет одинаковый вес). Рассчитайте этот показатель, сопроводите его тестом подходящей нулевой гипотезы, доверительным интервалом, и клинической интерпретацией. Используйте подходящий метод оценки стандартных ошибок.
+
+```{r}
+equal_average <- contrast(
+  betas,
+  method = list(equal_average = rep(1 / 3, 3))
+)
+summary(equal_average, infer = c(TRUE, TRUE))
+
+equal_average_hc3 <- contrast(
+  betas_hc3,
+  method = list(equal_average = rep(1 / 3, 3))
+)
+summary(equal_average_hc3, infer = c(TRUE, TRUE))
+```
+
+- Средний наклон равен \(-0.00377\); статистически значимая средняя ассоциация не обнаружена (классический \(p=0.647\), HC3 \(p=0.822\) ,  оба ДИ включают 0)
+- Оценить клиническую значимость ассоциации без заранее заданного клинического порога невозможно
