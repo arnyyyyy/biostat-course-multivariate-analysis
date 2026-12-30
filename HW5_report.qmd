@@ -41,12 +41,10 @@ set_theme(theme_bw())
 ```
 
 ```{r}
-
 df <- read_excel("data/HW_data.xlsx")
 ```
 
 ```{r}
-
 df_fct <- df |>
     mutate(
         ParentAtopy = factor(
@@ -199,7 +197,8 @@ dag_colors <- c(
   "Mediator" = "#75c4f2",
   "Collider" = "#d3a5fe",
   "Other predictor of exposure" = "#9299A3",
-  "Other variable" = "#ead1d1")
+  "Other variable" = "#ead1d1"
+)
 ```
 
 ```{r}
@@ -344,7 +343,7 @@ ab_fev1_fit <- lm(
 )
 ```
 ```{r}
-# коррекция линейной модели сплайн при df = 3  
+# коррекция линейной модели сплайн при df = 3
 ab_fev1_fit_gest <- lm(
     FEV1 ~ Antibiotics +
         AgeIndex +
@@ -357,9 +356,10 @@ ab_fev1_fit_gest <- lm(
     data = df_fct
 )
 ```
-Для *анализа взаимодействий*: модели FEV1 ~ InfSeverity * Smoke, FEV1 ~ AgeIndex * InfSeverity с последующими *тестами «модель–субмодель»* (F-тест) и расчётом предельных наклонов (emtrends) с поправкой Холма на множественные сравнения.      
-
-Суммарная метрика ассоциации AgeIndex–FEV1: средний наклон, усреднённый по трём группам тяжести с равными весами, с классическими и HC3-ошибками.     
+Для *анализа взаимодействий*: модели FEV1 ~ InfSeverity * Smoke и FEV1 ~ AgeIndex * InfSeverity с тестами «модель–субмодель» (F-тест); для AgeIndex × InfSeverity дополнительно проверялась устойчивость к влиятельному наблюдению.   
+Суммарная метрика ассоциации AgeIndex–FEV1: средний наклон, усреднённый по трём группам тяжести с равными весами, с классическими и HC3-ошибками.  
+Дополнительно для эффекта АБ -> FEV1 представляется сравнение нескорректированной и скорректированной моделей, чтобы показать влияние учёта конфаундеров на точечную оценку и ДИ.  
+  
 
 **2.Для бинарного исхода Asthma (астма к 8 годам):**         
 *Логистическая регрессия*      
@@ -367,7 +367,17 @@ ab_fev1_fit_gest <- lm(
 Asthma ~ Antibiotics + AgeIndex + GestAge + InfSeverity + ParentAtopy + ParentEduc + WheezeHist  
 
 ```{r}
-log_m <- glm(Asthma ~ Antibiotics + AgeIndex + GestAge + InfSeverity + ParentAtopy + ParentEduc + WheezeHist, data = df_fct, family = binomial)
+log_m <- glm(
+  Asthma ~ Antibiotics +
+    AgeIndex +
+    GestAge +
+    InfSeverity +
+    ParentAtopy +
+    ParentEduc +
+    WheezeHist,
+  data = df_fct,
+  family = binomial
+)
 ```           
 
 Вычисление основной меры эффекта **разницы рисков (RD)**, который напрямую выражает абсолютную величину эффекта вмешательства. Ограничение RD: показывает абсолютное изменение, но не дает представления о том, во сколько раз изменился риск; зависимость от исходной распространенности (сильно зависит от того, насколько часто астма встречается в контрольной группе). В связи с этим дополнительное вычисление **отношения рисков RR**: чтобы дополнить исследование относительный эффектом (делает результаты исследования более информативными).       
@@ -407,12 +417,11 @@ vif(log_m)
 
 ## Оцениваемые тесты      
 
-F-тест ANOVA для сравнения вложенных линейных моделей.   
-
+F-тест ANOVA для сравнения вложенных линейных моделей (в т.ч. тесты модель–субмодель для взаимодействий InfSeverity х Smoke и AgeIndex х InfSeverity). 
 Тест Вальда (linearHypothesis) для совместной нулевой гипотезы о равенстве нулю коэффициентов взаимодействия (с классическими и HC3-ошибками).       
 Попарные сравнения предельных наклонов (pairs) с поправкой Холма и доверительными интервалами с поправкой Холма.     
 Тест составной нулевой гипотезы об отсутствии связи AgeIndex–FEV1 одновременно во всех группах (F-тест, классический и HC3)     
-Тест суммарной метрики (средний наклон) — t-тест с классическими и HC3-ошибками.    
+Тест суммарной метрики (средний наклон) — t-тест с классическими и HC3-ошибками.   
 
 
 # 3. Результаты    
@@ -422,29 +431,42 @@ F-тест ANOVA для сравнения вложенных линейных �
 ### Таблица с описательными статистиками для количественных переменных   
 ```{r}
 # количественные данные
-df_fct |> 
-    select(where(is.numeric), -any_of(c("CareSeek", "Microbiome"))) |> 
+df_fct |>
+    select(where(is.numeric), -any_of(c("CareSeek", "Microbiome"))) |>
     summarise(
         across(
             everything(),
             list(
-                n_na = ~sum(is.na(.x)),
-                n_not_na = ~sum(!is.na(.x)),
-                mean_sd = ~sprintf("%.2f (%.2f)", mean(.x, na.rm = TRUE), sd(.x, na.rm = TRUE)),
-                median_q1_q3 = ~sprintf("%.2f [%.2f; %.2f]", median(.x, na.rm = TRUE), 
-                                                            quantile(.x, 0.25, na.rm = TRUE, names = FALSE),
-                                                            quantile(.x, 0.75, na.rm = TRUE, names = FALSE)),
-                min_max = ~sprintf("%.2f-%.2f", min(.x, na.rm = TRUE), max(.x, na.rm = TRUE))),
+                n_na = ~ sum(is.na(.x)),
+                n_not_na = ~ sum(!is.na(.x)),
+                mean_sd = ~ sprintf(
+                    "%.2f (%.2f)",
+                    mean(.x, na.rm = TRUE),
+                    sd(.x, na.rm = TRUE)
+                ),
+                median_q1_q3 = ~ sprintf(
+                    "%.2f [%.2f; %.2f]",
+                    median(.x, na.rm = TRUE),
+                    quantile(.x, 0.25, na.rm = TRUE, names = FALSE),
+                    quantile(.x, 0.75, na.rm = TRUE, names = FALSE)
+                ),
+                min_max = ~ sprintf(
+                    "%.2f-%.2f",
+                    min(.x, na.rm = TRUE),
+                    max(.x, na.rm = TRUE)
+                )
+            ),
             .names = "{.col}__{.fn}"
-        )) |> 
-    mutate(across(everything(), as.character)) |> 
+        )
+    ) |>
+    mutate(across(everything(), as.character)) |>
     pivot_longer(
         everything(),
         names_to = c("variable", "statistic"),
         names_sep = "__"
-    ) |> 
-    pivot_wider(names_from = "statistic", values_from = "value") |> 
-    flextable() |> 
+    ) |>
+    pivot_wider(names_from = "statistic", values_from = "value") |>
+    flextable() |>
     set_header_labels(
         variable = "var",
         n_na = "NA",
@@ -452,49 +474,48 @@ df_fct |>
         mean_sd = "M(SD)",
         median_q1_q3 = "Median[Q1; Q3]",
         min_max = "min-max"
-    ) |> 
-    bold(part = "header") |> 
-    autofit() |> 
+    ) |>
+    bold(part = "header") |>
+    autofit() |>
     theme_zebra()
 ```
 
 ### Таблица для описания категориальных переменных      
 ```{r}
 # категориальные данные
-df_fct |> 
-    select(where(is.factor)) |> 
-    pivot_longer(everything(), names_to = "column", values_to = "value") |> 
-    group_by(column) |> 
+df_fct |>
+    select(where(is.factor)) |>
+    pivot_longer(everything(), names_to = "column", values_to = "value") |>
+    group_by(column) |>
     mutate(
-        n_na    = sum(is.na(value)),
+        n_na = sum(is.na(value)),
         n_notna = sum(!is.na(value)),
-        total   = n()
-    ) |> 
-    ungroup() |> 
-    count(column, value, n_na, n_notna, total) |> 
+        total = n()
+    ) |>
+    ungroup() |>
+    count(column, value, n_na, n_notna, total) |>
     mutate(
-        ratio = sprintf("%d/%d (%.1f%%)", n, total, 100 * n / total) |> 
-                str_replace("\\.", ",")
-    ) |> 
-    select(column, value, n, ratio, n_na, n_notna) |> 
+        ratio = sprintf("%d/%d (%.1f%%)", n, total, 100 * n / total) |>
+            str_replace("\\.", ",")
+    ) |>
+    select(column, value, n, ratio, n_na, n_notna) |>
 
-    flextable() |> 
-        set_header_labels(
-            column = "var",
-            value = "Categories",
-            n = "N in each cat",
-            ratio = "Proportion",
-            n_na = "NA",
-            n_notna = "Not NA"
-        ) |> 
-        bold(part = "header") |> 
-        autofit() |> 
-        theme_zebra()
+    flextable() |>
+    set_header_labels(
+        column = "var",
+        value = "Categories",
+        n = "N in each cat",
+        ratio = "Proportion",
+        n_na = "NA",
+        n_notna = "Not NA"
+    ) |>
+    bold(part = "header") |>
+    autofit() |>
+    theme_zebra()
 ```
 ## Ассоциация тяжести индексной инфекции с функцией лёгких       
 
 ```{r}
-
 set.seed(42)
 
 df |>
@@ -511,19 +532,19 @@ df |>
         fill = "#6e0c0c"
     ) +
     labs(
-      x = "Тяжесть инфекции",
-      y = "z-оценка ОФВ1",
-      title = "Распределение ОФВ1 по тяжести инфекции")
-
+        x = "Тяжесть инфекции",
+        y = "z-оценка ОФВ1",
+        title = "Распределение ОФВ1 по тяжести инфекции"
+    )
 ```
 
 Интерпретация: постепенное снижение медианы и среднего значения z-оценки с ростом тяжести инфекции. В 3 группе больше аутлайеров и они более экстремальные. С ростом тяжести меняется форма распределения: от почти симметричной (1 и 2 группы) к асимметричной со скосом влево и тяжелым левым хвостом (3 группа)        
 
 ```{r}
 #| output: false
-m1 <- lm(FEV1 ~ InfSeverity, data = df)    
-m1_sub <- lm(FEV1 ~ 1, data = df)   
-m1 |> summary() 
+m1 <- lm(FEV1 ~ InfSeverity, data = df)
+m1_sub <- lm(FEV1 ~ 1, data = df)
+m1 |> summary()
 ```
 ```{r}
 #| output: false
@@ -552,25 +573,25 @@ anova(m1, m1_sub)
 #| fig-height: 10
 #| fig-width: 15
 df |>
-    ggplot(aes(x = InfSeverity, y = FEV1)) +
-    geom_violin(fill = "#374E55", alpha = 0.2) +
-    geom_boxplot(width = 0.3) +
-    geom_jitter(alpha = 0.5, width = 0.1) +
-    stat_summary(
-        fun = mean,
-        geom = "point",
-        shape = 23,
-        size = 5,
-        color = "black",
-        fill = "#6e0c0c"
-    ) +
-    facet_wrap(~Smoke) +    
-    labs(
-      x = "Тяжесть инфекции",
-      y = "z-оценка ОФВ1",
-      title = "Распределение ОФВ1 по тяжести инфекции") +
-    theme(text = element_text(size = 20))
-
+  ggplot(aes(x = InfSeverity, y = FEV1)) +
+  geom_violin(fill = "#374E55", alpha = 0.2) +
+  geom_boxplot(width = 0.3) +
+  geom_jitter(alpha = 0.5, width = 0.1) +
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    shape = 23,
+    size = 5,
+    color = "black",
+    fill = "#6e0c0c"
+  ) +
+  facet_wrap(~Smoke) +
+  labs(
+    x = "Тяжесть инфекции",
+    y = "z-оценка ОФВ1",
+    title = "Распределение ОФВ1 по тяжести инфекции"
+  ) +
+  theme(text = element_text(size = 20))
 ```
 Интерпретация: оба графика показывают общую тенденцию в снижении z-оценки ОФВ1 с увеличением степении тяжести инфекции. Видно, что у детей курящих родителей z-оценка ниже, чем у детей некурящих родителей.     
 В случае smoke = 0: наблюдается небольшое падение z-оценки от 1 ко 2 степени. Но при переходе от 2 к 3 происходит резкое падение, что обусловлено двумя экстремальными низкими значениями     
@@ -578,7 +599,7 @@ df |>
 
 ```{r}
 #| output: false
-m2 <- lm(FEV1 ~ InfSeverity * Smoke, data = df) 
+m2 <- lm(FEV1 ~ InfSeverity * Smoke, data = df)
 m2_sub <- lm(FEV1 ~ InfSeverity + Smoke, data = df)
 ```    
 ```{r}
@@ -590,14 +611,89 @@ anova(m2, m2_sub)
 
 Тяжесть инфекции в раннем детстве (6–24 мес.) ассоциирована с последующей функцией лёгких к 8 годам: дети, перенёсшие тяжёлую инфекцию, имеют более низкие показатели ОФВ1, чем дети с лёгким течением (коэффициент −0.78, p = 5.33e-08 у некурящих). Пассивное курение само по себе также связано со снижением FEV1 (в аддитивной модели коэффициент −0.178, p = 0.015). Однако статистически подтверждённого взаимодействия нет (p = 0.263): характер связи тяжести инфекции с функцией лёгких у детей курящих и некурящих родителей значимо не различается. Клинически это означает, что тяжёлая инфекция и пассивное курение действуют как независимые неблагоприятные факторы, и их совместный эффект согласуется с простым суммированием.            
 
-##  Эффект антибиотиков на FEV1    
-Hезультаты оценки эффекта АБ на среднее значение ОФВ1 по результатам скорректированной многофакторной линейной регрессии     
+
+## Взаимодействие индексного возраста и тяжести инфекции   
+
+Проверяли, различается ли ассоциация z-оценки ОФВ1 с возрастом при индексном эпизоде (AgeIndex) в зависимости от тяжести инфекции (InfSeverity).    
+
+```{r}
+#| fig-width: 10
+#| fig-height: 6
+df_fct |>
+  ggplot(aes(x = AgeIndex, y = FEV1, color = InfSeverity)) +
+  geom_point(alpha = 0.35) +
+  geom_smooth(method = "lm", formula = y ~ x, se = TRUE) +
+  labs(
+    x = "Возраст при индексной инфекции (мес)",
+    y = "z-оценка ОФВ1",
+    color = "Тяжесть инфекции",
+    title = "Ассоциация AgeIndex–FEV1 по группам тяжести инфекции"
+  )
+```
+
+```{r}
+#| output: false
+m_age_add <- lm(FEV1 ~ AgeIndex + InfSeverity, data = df_fct)
+m_age_int <- lm(FEV1 ~ AgeIndex * InfSeverity, data = df_fct)
+anova(m_age_add, m_age_int)
+```
+
+При включении всех наблюдений тест модель-субмодель указывает на статистически значимое взаимодействие AgeIndex х InfSeverity (F = 4.55, p = 0.011). Однако результат чувствителен к одному экстремальному наблюдению (номер 308) с аномально низким FEV1: после его исключения взаимодействие перестаёт быть значимым (F = 0.90, p = 0.406).    
+
+```{r}
+#| output: false
+df_fct_no308 <- df_fct |> filter(row_number() != 308)
+m_age_add_no308 <- lm(FEV1 ~ AgeIndex + InfSeverity, data = df_fct_no308)
+m_age_int_no308 <- lm(FEV1 ~ AgeIndex * InfSeverity, data = df_fct_no308)
+anova(m_age_add_no308, m_age_int_no308)
+```
+
+Итого: свидетельств устойчивого взаимодействия AgeIndex x InfSeverity нет -- кажущаяся значимость в полной выборке обусловлена одним влиятельным наблюдением. Для ответа на вопрос об эффекте антибиотиков этот блок носит вспомогательный характер  
+
+## Влияние коррекции на конфаундеры (эффект АБ -> FEV1)
+
+Для оценки роли наблюдаемых конфаундеров сравнили нескорректированную и скорректированную модели
+
+```{r}
+model_no_confounders <- lm(FEV1 ~ Antibiotics, data = df_fct)
+
+model_with_confounders <- lm(
+  FEV1 ~ Antibiotics +
+    AgeIndex +
+    ns(GestAge, df = 3) +
+    InfSeverity +
+    ParentAtopy +
+    ParentEduc +
+    WheezeHist +
+    Smoke,
+  data = df_fct
+)
+
+modelsummary(
+  list(
+    "Без коррекции" = model_no_confounders,
+    "С коррекцией (HC3)" = model_with_confounders
+  ),
+  coef_map = c("Antibioticsyes" = "Antibiotics (yes vs no)"),
+  vcov = list("classical", "HC3"),
+  stars = c("*" = .05, "**" = .01, "***" = .001),
+  gof_omit = "IC|Log|Adj|F|RMSE",
+  title = "Коэффициент при Antibiotics до и после коррекции на конфаундеры",
+  statistic = c("conf.int" = "[{conf.low}; {conf.high}], p = {p.value}")
+)
+```
+
+В нескорректированной модели коэффициент при назначении АБ отрицательный и статистически значимый: **−0.276** (95% ДИ [−0.400; −0.152]). После коррекции на конфаундеры (и учёта нелинейности GestAge) оценка меняет знак и теряет значимость: **0.055** (95% ДИ [−0.046; 0.157], HC3)    
+
+Клинически это объясняется тем, что АБ чаще назначались детям с более тяжёлой инфекцией, а тяжесть инфекции связана с последующим снижением функции лёгких. Отрицательная связь в сырой модели отражала исходные различия между группами, а не вред самого лечения. Коррекция существенно меняет вывод: гипотеза о негативном влиянии АБ на FEV1 после учёта наблюдаемых конфаундеров не подтверждается 
+
+## Эффект антибиотиков на FEV1    
+Результаты оценки эффекта АБ на среднее значение ОФВ1 по результатам скорректированной многофакторной линейной регрессии.     
 
 ```{r} 
-#| output: false
 # Итоговая таблица с робастными ошибками
 modelsummary(
-  ab_fev1_fit_gest, 
+  ab_fev1_fit_gest,
   vcov = "HC3",
   stars = c("*" = .05, "**" = .01, "***" = .001),
   gof_omit = "IC|Log|Adj|F|RMSE",
@@ -620,10 +716,13 @@ p-value: 0.285
 
 ```{r}
 #| output: false
-rd <- avg_comparisons(log_m , variables = "Antibiotics", comparison = "difference")
+rd <- avg_comparisons(
+  log_m,
+  variables = "Antibiotics",
+  comparison = "difference"
+)
 
-rd_main <- rd |> select(estimate, conf.low, conf.high) |> 
-  mutate(Measure = "RD")
+rd_main <- rd |> select(estimate, conf.low, conf.high) |> mutate(Measure = "RD")
 
 print(rd)
 ```  
@@ -635,13 +734,16 @@ print(rd)
 Клиническая интерпретация. Широкий ДИ означает, что данные не исключают ни клинически значимого защитного эффекта, ни клинически значимого вреда. Для клинической интерпретации RR следует рассматривать вместе с RD: обе меры согласуются в направлении (тенденция к снижению риска), но обе демонстрируют отсутствие статистической значимости и высокую неопределённость.       
 ```{r}
 #| output: false
-rr <- avg_comparisons(log_m, variables = "Antibiotics", comparison = "lnratioavg", transform = "exp")
+rr <- avg_comparisons(
+  log_m,
+  variables = "Antibiotics",
+  comparison = "lnratioavg",
+  transform = "exp"
+)
 
-rr_main <- rr |> select(estimate, conf.low, conf.high) |> 
-  mutate(Measure = "RR")
+rr_main <- rr |> select(estimate, conf.low, conf.high) |> mutate(Measure = "RR")
 
 print(rr)
-
 ```
 
 
@@ -662,16 +764,18 @@ print(rr)
 
 # 5. Выводы    
 После коррекции на наблюдаемые конфаундеры данные не подтверждают гипотезу о негативном влиянии назначения антибиотиков при первом эпизоде ОРИ в раннем детстве на функцию лёгких и риск астмы к 8 годам.          
+ Сравнение сырой и скорректированной моделей для FEV1 показывает, что кажущийся вред АБ в нескорректированном анализе объясняется конфаундингом (прежде всего тяжестью инфекции)       
 Дополнительные находки:     
 - тяжесть индексной инфекции значимо ассоциирована с последующей функцией лёгких.    
-- взаимодействия тяжести инфекции с курением родителей не выявлено: тяжёлая инфекция и пассивное курение действуют как независимые неблагоприятные факторы.          
-С учётом ограничений полученные оценки следует интерпретировать с осторожностью: возможны смещение за счет неучтенных конфаундеров, смещение отбора и смещение вследствие наблюдательного дизайна. Поэтому результаты отражают ассоциацию, а не доказанный причинный эффект.       
+- взаимодействия тяжести инфекции с курением родителей не выявлено: тяжёлая инфекция и пассивное курение действуют как независимые неблагоприятные факторы.             
+- взаимодействие AgeIndex x InfSeverity для FEV1 неустойчиво (зависит от одного влиятельного наблюдения)
+С учётом ограничений полученные оценки следует интерпретировать с осторожностью: возможны смещение за счет неучтенных конфаундеров, смещение отбора и смещение вследствие наблюдательного дизайна. Поэтому результаты отражают ассоциацию, а не доказанный причинный эффект.
 
 # 6. Вклад каждого участника и использование ИИ   
 
 **Машукова Анастасия** - запись видео ДЗ№1, ДЗ№4; ДЗ№1: задания 2 и 4; ДЗ№2: 1 и 2 задания; ДЗ№3: задание 1; ДЗ№4: Часть 2; ДЗ№5: составление отчета                         
-**Павловская Арина** -      
-**Чернорыж Яна** -     
+**Павловская Арина** - запись видео ДЗ№2, ДЗ№3; ДЗ№1: задания 1, 3 и 5; ДЗ№2: задание 3; ДЗ№3: задания 2 и 3; ДЗ№4: Часть 1; ДЗ№5: дополнение отчета
+**Чернорыж Яна** 
 
 # 7. Приложения
 
